@@ -28,3 +28,60 @@ Admins and technicians can use `POST /api/warehouse/load/` with `location`, `num
 - `GET /api/shuttle/` returns the database-backed identifier, status, and battery to all authenticated roles.
 - `GET /api/dashboard/` is available to auditors and admins. It returns inventory and seven IST calendar days. Today uses current stock. Earlier dates use end-of-day counts reconstructed from later load and unload events. Stock and movements are read from one transaction snapshot.
 - Admins use `GET /api/users/` to list accounts, `POST /api/users/` to create an auditor or technician, and `PATCH /api/users/<id>/` to change role or access status. `POST /api/users/<id>/reset-password/` replaces a password. Password reset and deactivation revoke tokens. Administrator accounts are protected from changes through these endpoints.
+
+## PythonAnywhere deployment
+
+The planned demo uses PythonAnywhere's free web worker and a SQLite file in the account's persistent home directory. SQLite uses database-level locking, so overlapping writes can return a retryable error. Use the web app's actual hostname and the exact Cloudflare UI origin in the configuration below.
+
+From a PythonAnywhere Bash console, clone the public API repository into `~/warehouse-api`. Create a Python 3.13 virtualenv named `warehouse-api` and install dependencies:
+
+```sh
+mkvirtualenv --python=python3.13 warehouse-api
+cd ~/warehouse-api
+python -m pip install -r requirements.txt python-dotenv
+mkdir -p ~/warehouse-data
+```
+
+Create `~/.warehouse-api.env` outside the Git checkout. Restrict it to your account with `chmod 600 ~/.warehouse-api.env`. Use the following keys with your own hostnames and a randomly generated secret:
+
+```dotenv
+DJANGO_DEBUG=false
+DJANGO_SECRET_KEY='replace-with-a-private-random-value'
+DJANGO_ALLOWED_HOSTS=your-account.pythonanywhere.com
+CORS_ALLOWED_ORIGINS=https://your-project.pages.dev
+SQLITE_PATH=/home/your-account/warehouse-data/warehouse.sqlite3
+```
+
+In the same Bash console, run:
+
+```sh
+set -a
+source ~/.warehouse-api.env
+set +a
+python manage.py migrate --noinput
+
+export EVAL_ADMIN_USERNAME=demo_admin EVAL_AUDITOR_USERNAME=demo_auditor EVAL_TECHNICIAN_USERNAME=demo_technician
+read -rsp 'Admin password: ' EVAL_ADMIN_PASSWORD; echo
+read -rsp 'Auditor password: ' EVAL_AUDITOR_PASSWORD; echo
+read -rsp 'Technician password: ' EVAL_TECHNICIAN_PASSWORD; echo
+export EVAL_ADMIN_PASSWORD EVAL_AUDITOR_PASSWORD EVAL_TECHNICIAN_PASSWORD
+python manage.py seed_demo
+unset EVAL_ADMIN_PASSWORD EVAL_AUDITOR_PASSWORD EVAL_TECHNICIAN_PASSWORD
+```
+
+Use a distinct disposable password of 12–128 characters with no whitespace for each account. In the **Web** tab, create a Python 3.13 app with **Manual configuration**, select the `warehouse-api` virtualenv, and put this in the WSGI file linked from that tab:
+
+```python
+import sys
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(Path.home() / ".warehouse-api.env", override=True)
+sys.path.insert(0, str(Path.home() / "warehouse-api"))
+
+from config.wsgi import application
+```
+
+Enable the provider's HTTPS redirect, reload the app, and check `/health/`. After the UI is published, confirm its exact origin in `CORS_ALLOWED_ORIGINS`, reload, and verify browser login. Check that the app expiry shown in the Web tab covers the review period.
+
+[PythonAnywhere Django deployment](https://help.pythonanywhere.com/pages/DeployExistingDjangoProject/) · [Environment variables](https://help.pythonanywhere.com/pages/EnvironmentVariables/)
