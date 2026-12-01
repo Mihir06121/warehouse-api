@@ -31,7 +31,7 @@ Admins and technicians can use `POST /api/warehouse/load/` with `location`, `num
 
 ## PythonAnywhere deployment
 
-The planned demo uses PythonAnywhere's free web worker and a SQLite file in the account's persistent home directory. SQLite uses database-level locking, so overlapping writes can return a retryable error. Use the web app's actual hostname and the exact Cloudflare UI origin in the configuration below.
+The [hosted API](https://mihirpanchal.pythonanywhere.com/health/) uses PythonAnywhere's free web worker and a SQLite file in the account's persistent home directory. SQLite uses database-level locking, so overlapping writes can return a retryable error. Use the web app's actual hostname and the exact [Cloudflare UI](https://rough-sun-7519.mp06121.workers.dev/) origin in the configuration below.
 
 From a PythonAnywhere Bash console, clone the public API repository into `~/warehouse-api`. Create a Python 3.13 virtualenv named `warehouse-api` and install dependencies:
 
@@ -48,7 +48,7 @@ Create `~/.warehouse-api.env` outside the Git checkout. Restrict it to your acco
 DJANGO_DEBUG=false
 DJANGO_SECRET_KEY='replace-with-a-private-random-value'
 DJANGO_ALLOWED_HOSTS=your-account.pythonanywhere.com
-CORS_ALLOWED_ORIGINS=https://your-project.pages.dev
+CORS_ALLOWED_ORIGINS=https://your-project.workers.dev
 SQLITE_PATH=/home/your-account/warehouse-data/warehouse.sqlite3
 ```
 
